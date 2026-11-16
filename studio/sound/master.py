@@ -13,6 +13,7 @@ import numpy as np
 from .dsp import SR
 
 LOUDNESS = "I=-14:TP=-1:LRA=11"  # -14 LUFS, true peaks under -1 dB
+NARRATION = "I=-18:TP=-2:LRA=11"  # a narrated explainer: calmer, -18 LUFS
 GLUE = "acompressor=threshold=-20dB:ratio=2:attack=8:release=120:makeup=1"
 
 
@@ -32,13 +33,15 @@ def write_wav(path: Path, stereo: np.ndarray, rng=None) -> None:
         out.writeframes(pcm.tobytes())
 
 
-def master(raw: Path, out: Path, ffmpeg: str = "ffmpeg") -> dict:
+def master(raw: Path, out: Path, ffmpeg: str = "ffmpeg",
+           loudness: str = LOUDNESS) -> dict:
     """Light compression, then loudness normalised in two passes, so the level
     is measured rather than guessed, then a true-peak limiter. Returns the
-    measurement."""
-    measured = _measure(raw, ffmpeg)
+    measurement. ``loudness`` is a loudnorm target: `LOUDNESS` (-14 LUFS)
+    for promos and music, `NARRATION` (-18 LUFS) for a voice-led film."""
+    measured = _measure(raw, ffmpeg, loudness)
     normalise = (
-        f"loudnorm={LOUDNESS}:linear=true"
+        f"loudnorm={loudness}:linear=true"
         f":measured_I={measured['input_i']}:measured_TP={measured['input_tp']}"
         f":measured_LRA={measured['input_lra']}"
         f":measured_thresh={measured['input_thresh']}"
@@ -82,11 +85,11 @@ def _trim_true_peak(path: Path, ffmpeg: str, ceiling: float = -2.0) -> None:
     trimmed.replace(path)
 
 
-def _measure(raw: Path, ffmpeg: str) -> dict:
+def _measure(raw: Path, ffmpeg: str, loudness: str = LOUDNESS) -> dict:
     """ffmpeg's loudness reading of ``raw`` after the glue, as a dict."""
     report = subprocess.run(
         [ffmpeg, "-hide_banner", "-nostats", "-i", str(raw)]
-        + ["-af", f"{GLUE},loudnorm={LOUDNESS}:print_format=json", "-f", "null", "-"],
+        + ["-af", f"{GLUE},loudnorm={loudness}:print_format=json", "-f", "null", "-"],
         capture_output=True,
         text=True,
         check=True,
