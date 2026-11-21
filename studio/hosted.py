@@ -21,6 +21,7 @@ import tempfile
 import time
 import urllib.error
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from .voice import PYTHON, RATE, Clip, _seconds, _valid_wav
@@ -30,11 +31,13 @@ KIRI = "https://api.kiritts.com/v1/audio/speech"
 
 
 class Hosted:
-    def __init__(self, cache: Path, service: str, name: str, speed: float = 1.0):
+    def __init__(self, cache: Path, service: str, name: str, speed: float = 1.0,
+                 workers: int = 4):
         if service not in ("edge", "kiri"):
             raise ValueError(f"no hosted voice {service!r}; use edge or kiri")
         self.cache, self.service = Path(cache), service
         self.name, self.speed = name, speed
+        self.workers = workers  # lines fetched at once (a polite few)
 
     def __repr__(self) -> str:
         # Stable, so a film's fingerprint (kit.film.pieces) names the voice.
@@ -48,9 +51,10 @@ class Hosted:
         """Every line as a Clip, fetching only the ones not already cached."""
         lines = [line for line in dict.fromkeys(lines) if line.strip()]
         self.cache.mkdir(parents=True, exist_ok=True)
-        for line in lines:
-            if not _valid_wav(self._path(line)):
-                self._fetch(line)
+        missing = [line for line in lines if not _valid_wav(self._path(line))]
+        if missing:  # each fetch has its own temp folder: safe side by side
+            with ThreadPoolExecutor(max_workers=max(1, self.workers)) as pool:
+                list(pool.map(self._fetch, missing))
         return {
             line: Clip(self._path(line), _seconds(self._path(line)))
             for line in lines
