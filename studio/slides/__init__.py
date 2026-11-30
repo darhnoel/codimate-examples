@@ -14,6 +14,12 @@
 The template owns the type, the spacing, the motion and the timing; a deck is
 only content. ``*word*`` puts a word in the accent colour.
 
+A deck in another language names it, and a voice that speaks it. Kokoro has no
+Khmer, so a Khmer deck takes a hosted voice; its lines break at Khmer word marks
+(U+200B), so run its text through a segmenter first (see ``look``):
+
+    Deck([...], voice=Hosted("results/voice", "kiri", "sok"), language="km")
+
 - ``kinds``: the slides: Title, Statement, Quote, BigNumber, Compare,
   List, Steps, Question.
 - ``code``: Code, a snippet on a panel, coloured like Xcode (Python, Java, C).

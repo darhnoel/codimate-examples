@@ -85,8 +85,8 @@ def _caption_lines(words, measure):
 @dataclass
 class Deck:
     slides: list
-    voice: object = None  # a studio.voice.Voice, or None for a silent deck
-    language: str = "en"  # "ja" sets the deck in Japanese (see look.use)
+    voice: object = None  # a studio.voice.Voice or .hosted.Hosted, None for silent
+    language: str = "en"  # "ja" or "km": the deck in Japanese or Khmer (look.use)
     clips: dict = field(default_factory=dict)
     _cache: dict = field(default_factory=dict, repr=False)
 
@@ -162,7 +162,9 @@ class Deck:
         if key not in self._cache:
             self._cache[key] = _caption_lines(
                 words,
-                lambda text: cm.measure(text, CAPTION.size, face(CAPTION.font))[0],
+                lambda text: cm.measure(
+                    text, CAPTION.size, face(CAPTION.font, text)
+                )[0],
             )
         return self._cache[key]
 
@@ -213,12 +215,13 @@ class Deck:
 
         return sheet
 
-    def render(self, out: Path, theme: str = "light") -> Path:
-        """Render the film with its narration, mastered, to ``out``."""
+    def render(self, out: Path, theme: str = "light", index: bool = True) -> Path:
+        """Render the film with its narration, mastered, to ``out``.
+        ``index=False`` leaves out the Previewer's index beside the video."""
         out = Path(out)
         film = self.film(theme)
         out.parent.mkdir(parents=True, exist_ok=True)
-        film.render(str(out), fps=FPS, scale=1.0)
+        film.render(str(out), fps=FPS, scale=1.0, index=index)
         track = soundtrack(
             film.timeline(),
             film.duration,
@@ -242,13 +245,16 @@ def _caption(scene, showing, theme):
     in the accent colour, the words still to come muted."""
     if not showing.caption:
         return
-    font = face(CAPTION.font)
-    space = cm.measure("a a", CAPTION.size, font)[0]
-    space -= cm.measure("aa", CAPTION.size, font)[0]
-    space *= len(gap())  # no space between Japanese phrases
-    widths = [cm.measure(word, CAPTION.size, font)[0] for word in showing.caption]
+    space = cm.measure("a a", CAPTION.size, CAPTION.font)[0]
+    space -= cm.measure("aa", CAPTION.size, CAPTION.font)[0]
+    space *= len(gap())  # no space between Japanese or Khmer words
+    fonts = [face(CAPTION.font, word) for word in showing.caption]
+    widths = [
+        cm.measure(word, CAPTION.size, font)[0]
+        for word, font in zip(showing.caption, fonts)
+    ]
     left = WIDTH / 2 - (sum(widths) + space * (len(widths) - 1)) / 2
-    for k, (word, width) in enumerate(zip(showing.caption, widths)):
+    for k, (word, width, font) in enumerate(zip(showing.caption, widths, fonts)):
         if k == showing.spoken:
             colour = theme.accent
         else:

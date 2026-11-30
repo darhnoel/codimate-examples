@@ -16,8 +16,6 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-import codimate as cm
-
 from .look import (
     ITEM,
     MARK,
@@ -31,8 +29,8 @@ from .look import (
     TITLE,
     WIDTH,
     Setting,
-    face,
     height,
+    measured,
     write,
 )
 
@@ -227,7 +225,7 @@ class List:
     def parts(self):
         lines = _lines(self.say, len(self.items) + 1)
         widest = max(
-            cm.measure(i.replace("*", ""), ITEM.size, face(ITEM.font))[0]
+            measured(i, ITEM)
             for i in self.items
         )
         left = (WIDTH - (widest + 90)) / 2  # the block centred, marks and all
